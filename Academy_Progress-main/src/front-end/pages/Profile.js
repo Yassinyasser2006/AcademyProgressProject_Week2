@@ -1,217 +1,253 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Profile.css';
 import Navbar from '../components/componentsProfile/Navbar';
-import StudentInfo from '../components/componentsProfile/componentsStudent/StudentInfo';
-import AcademicProgress from '../components/componentsProfile/componentsStudent/AcademicProgress';
-import AdvisingSessionReview from '../components/componentsProfile/componentsStudent/AdvisingSessionReview';
-import InstructorInfo from '../components/componentsProfile/componentsInstructor/InstructorInfo';
-import SelectCourses from '../components/componentsProfile/SelectCourses';
+import StudentInfo from '../components/componentsProfile/StudentInfo';
+import AdvisorInfo from '../components/componentsProfile/AdvisorInfo';
+import SelectedStudent from '../components/componentsProfile/SelectedStudent';
+import AcademicProgress from '../components/componentsProfile/AcademicProgress';
+import AdvisingSessionReview from '../components/componentsProfile/AdvisingSessionReview';
 
-import SelectedCourses from '../components/componentsProfile/componentsInstructor/SelectedCourses';
-import CourseTable from '../components/componentsProfile/componentsInstructor/CourseTable';
+const MOCK_STUDENTS = [
+  {
+    _id: 'mock-1',
+    fullName: 'Sara Ahmed',
+    universityId: '20220101',
+    role: 'Student',
+    department: 'Computer Science',
+    email: 'sara.ahmed@university.edu',
+    courses: [
+      {
+        course: 'CS302',
+        attendance: '90%',
+        grade: 'A',
+        status: 'On Track',
+        plan: 'Continue current study plan',
+      },
+      {
+        course: 'CS309',
+        attendance: '85%',
+        grade: 'B+',
+        status: 'On Track',
+        plan: 'Seek additional help and resources',
+      },
+      {
+        course: 'CS305',
+        attendance: '70%',
+        grade: 'C',
+        status: 'Warning',
+        plan: 'Attend tutoring sessions and review materials',
+      },
+    ],
+  },
+  {
+    _id: 'mock-2',
+    fullName: 'Omar Khaled',
+    universityId: '20220214',
+    role: 'Student',
+    department: 'Computer Science',
+    email: 'omar.khaled@university.edu',
+    courses: [
+      {
+        course: 'CS302',
+        attendance: '65%',
+        grade: 'D',
+        status: 'Warning',
+        plan: 'Schedule weekly advising check-ins',
+      },
+      {
+        course: 'CS309',
+        attendance: '92%',
+        grade: 'A',
+        status: 'On Track',
+        plan: 'Maintain current performance',
+      },
+      {
+        course: 'MATH201',
+        attendance: '88%',
+        grade: 'B+',
+        status: 'On Track',
+        plan: 'Continue practice problem sets',
+      },
+    ],
+  },
+  {
+    _id: 'mock-3',
+    fullName: 'Lina Hassan',
+    universityId: '20220309',
+    role: 'Student',
+    department: 'Mathematics',
+    email: 'lina.hassan@university.edu',
+    courses: [
+      {
+        course: 'CS301',
+        attendance: '95%',
+        grade: 'A',
+        status: 'On Track',
+        plan: 'Explore honors project options',
+      },
+      {
+        course: 'CS305',
+        attendance: '84%',
+        grade: 'B',
+        status: 'On Track',
+        plan: 'Review lab assignments ahead of exams',
+      },
+      {
+        course: 'PHYS101',
+        attendance: '68%',
+        grade: 'C-',
+        status: 'Warning',
+        plan: 'Join peer tutoring group',
+      },
+    ],
+  },
+];
+
+function formatProfileUser(data) {
+  return {
+    _id: data._id,
+    profilePicture: null,
+    name: data.fullName,
+    role: data.role,
+    id: data.universityId,
+    department: data.department || 'N/A',
+    email: data.email,
+    assignedAdvisor: data.assignedAdvisor,
+    courses: data.courses,
+  };
+}
+
+function isAdvisorRole(role) {
+  return role === 'Advisor' || role === 'Instructor';
+}
 
 function Profile() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [selectedCourses, setSelectedCourses] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [activeCourse, setActiveCourse] = useState(null);
-  const [draftCourses, setDraftCourses] = useState([]);
-  const [isRegistrationFinalized, setIsRegistrationFinalized] = useState(false);
+  const [profileUser, setProfileUser] = useState(null);
+  const [assignedStudents, setAssignedStudents] = useState([]);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const selectedStudentIdRef = useRef(null);
 
   useEffect(() => {
     document.title = 'Profile - Faculty of Science';
 
-    const savedUser = localStorage.getItem('currentUser');
-    if (!savedUser) {
-      navigate('/login');
-      return;
+    let isCancelled = false;
+
+    async function loadProfile() {
+      const savedUser = localStorage.getItem('currentUser');
+      if (!savedUser) {
+        navigate('/login');
+        return;
+      }
+
+      const parsedUser = JSON.parse(savedUser);
+      let activeUserData = parsedUser;
+
+      if (parsedUser._id) {
+        try {
+          const response = await fetch(
+            `http://localhost:5000/api/users/${parsedUser._id}`
+          );
+          if (response.ok) {
+            activeUserData = await response.json();
+          }
+        } catch {
+          activeUserData = parsedUser;
+        }
+      }
+
+      if (isCancelled) return;
+
+      setProfileUser(formatProfileUser(activeUserData));
+      setSelectedStudent(null);
+      selectedStudentIdRef.current = null;
+
+      if (isAdvisorRole(activeUserData.role)) {
+        try {
+          const studentsResponse = await fetch(
+            `http://localhost:5000/api/users?role=Student&assignedAdvisor=${encodeURIComponent(
+              activeUserData.fullName
+            )}`
+          );
+          if (!studentsResponse.ok) {
+            throw new Error('Failed to fetch assigned students');
+          }
+          const studentsData = await studentsResponse.json();
+          if (!isCancelled) {
+            setAssignedStudents(studentsData);
+          }
+        } catch {
+          if (!isCancelled) {
+            setAssignedStudents(MOCK_STUDENTS);
+          }
+        }
+      } else {
+        setAssignedStudents([]);
+      }
     }
 
-    const parsedUser = JSON.parse(savedUser);
+    loadProfile();
 
-    fetch(`http://localhost:5001/api/users/${parsedUser._id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        console.log('Profile MongoDB ID:', data._id);
-        setUser({
-          _id: data._id,
-          profilePicture: null,
-          name: data.fullName,
-          role: data.role,
-          id: data.universityId,
-          department: data.department || 'N/A',
-          email: data.email,
-          assignedAdvisor: data.assignedAdvisor,
-          // Keep only the course codes, e.g. ['CS302', 'CS309']
-          courses: data.courses || [],
-        });
-        setSelectedCourses(data.selectedCourses || []);
-        setDraftCourses(data.selectedCourses || []);
-        setIsRegistrationFinalized(data.registrationFinalized || false);
-      })
-      .catch(() => {
-        setUser({
-          _id: parsedUser._id,
-          profilePicture: null,
-          name: parsedUser.fullName,
-          role: parsedUser.role,
-          id: parsedUser.universityId,
-          department: parsedUser.department || 'N/A',
-          email: parsedUser.email,
-          assignedAdvisor: parsedUser.assignedAdvisor,
-          courses: parsedUser.courses || [],
-        });
-      });
+    return () => {
+      isCancelled = true;
+    };
   }, [navigate]);
+
+  async function handleSelectStudent(student) {
+    const targetId = student._id || student.id;
+    selectedStudentIdRef.current = targetId;
+    setSelectedStudent(student);
+
+    if (student._id && !String(student._id).startsWith('mock-')) {
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/users/${student._id}`
+        );
+        if (!response.ok) return;
+        const freshStudent = await response.json();
+        if (selectedStudentIdRef.current === targetId) {
+          setSelectedStudent(freshStudent);
+        }
+      } catch {
+        return;
+      }
+    }
+  }
 
   function handleSignOut() {
     localStorage.removeItem('currentUser');
     navigate('/login');
   }
 
-  // Adds the course if it isn't selected, removes it if it is
+  if (!profileUser) return null;
 
-  function handleToggleCourse(courseCode) {
-    if (draftCourses.includes(courseCode)) {
-      setDraftCourses(draftCourses.filter((code) => code !== courseCode));
-    } else {
-      setDraftCourses([...draftCourses, courseCode]);
-    }
+  if (isAdvisorRole(profileUser.role)) {
+    return (
+      <>
+        <Navbar onSignOut={handleSignOut} />
+        <AdvisorInfo advisor={profileUser} />
+        <SelectedStudent
+          students={assignedStudents}
+          selectedStudent={selectedStudent}
+          onSelectStudent={handleSelectStudent}
+        />
+        {selectedStudent && (
+          <AcademicProgress
+            courses={selectedStudent.courses}
+            studentName={selectedStudent.fullName || selectedStudent.name}
+          />
+        )}
+      </>
+    );
   }
-
-  async function handleFinalizeRegistration() {
-    try {
-      const url = `http://localhost:5001/api/users/${user._id}/registration`;
-
-      console.log('User ID:', user._id);
-      console.log('Request URL:', url);
-      console.log('Selected courses:', draftCourses);
-
-      const response = await fetch(url, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          selectedCourses: draftCourses,
-        }),
-      });
-
-      const data = await response.json();
-
-      console.log('Server response:', data);
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed.');
-      }
-
-      setSelectedCourses(data.selectedCourses);
-      setIsRegistrationFinalized(data.registrationFinalized);
-    } catch (error) {
-      console.error('Registration error:', error);
-      alert(error.message);
-    }
-  }
-
-  async function handleDeleteCourse(courseCode) {
-    try {
-      const response = await fetch(
-        `http://localhost:5001/api/users/${user._id}/courses/${courseCode}`,
-        {
-          method: 'DELETE',
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Could not delete course.');
-      }
-
-      // Update the displayed courses
-      setUser((previousUser) => ({
-        ...previousUser,
-        courses: previousUser.courses.filter(
-          (course) => course.course !== courseCode
-        ),
-      }));
-
-      // Update the selected courses
-      setSelectedCourses((previousCourses) =>
-        previousCourses.filter((code) => code !== courseCode)
-      );
-    } catch (error) {
-      alert(error.message);
-      throw error;
-    }
-  }
-
-  if (!user) return null;
 
   return (
     <>
       <Navbar onSignOut={handleSignOut} />
-
-      {user.role === 'Student' && (
-        <>
-          <StudentInfo student={user} />
-
-          {!isRegistrationFinalized ? (
-            <SelectCourses
-              courses={user.courses}
-              draftCourses={draftCourses}
-              onToggleCourse={handleToggleCourse}
-              onFinalizeRegistration={handleFinalizeRegistration}
-            />
-          ) : (
-            <AcademicProgress
-              courses={user.courses}
-              selectedCourses={selectedCourses}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-              onDeleteCourse={handleDeleteCourse}
-            />
-          )}
-
-          <AdvisingSessionReview studentId={user._id} />
-        </>
-      )}
-
-      {user.role === 'Instructor' && (
-        <>
-          <InstructorInfo instructor={user} />
-
-          {!isRegistrationFinalized ? (
-            <SelectCourses
-              courses={user.courses}
-              draftCourses={draftCourses}
-              onToggleCourse={handleToggleCourse}
-              onFinalizeRegistration={handleFinalizeRegistration}
-            />
-          ) : (
-            <SelectedCourses
-              selectedCourses={selectedCourses}
-              onSelectCourse={setActiveCourse}
-            />
-          )}
-
-          {activeCourse && (
-            <CourseTable
-              courseCode={activeCourse}
-              searchTerm={searchTerm}
-              setSearchTerm={setSearchTerm}
-            />
-          )}
-        </>
-      )}
-
-      {user.role === 'Advisor' && (
-        <p style={{ textAlign: 'center', marginTop: '28px' }}>
-          The Advisor profile is not built yet.
-        </p>
-      )}
+      <StudentInfo student={profileUser} />
+      <AcademicProgress courses={profileUser.courses} />
+      <AdvisingSessionReview />
     </>
   );
 }
