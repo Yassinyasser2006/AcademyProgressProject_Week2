@@ -1,17 +1,23 @@
 import { useState } from 'react';
-function StudentInfo({ student }) {
-  const [picture, setPicture] = useState(student.profilePicture);
+function InstructorInfo({ instructor, onUploadPicture }) {
+  const [picture, setPicture] = useState(instructor.profilePicture);
 
   function handlePictureChange(event) {
     const file = event.target.files[0];
+
     if (file && file.type.startsWith('image/')) {
       const imageUrl = URL.createObjectURL(file);
       setPicture(imageUrl);
+
+      // Send the actual file to the parent
+      if (onUploadPicture) {
+        onUploadPicture(file);
+      }
     }
   }
 
   return (
-    <section className="student-card">
+    <section className="card">
       {picture ? (
         <img src={picture} alt="Profile" />
       ) : (
@@ -30,17 +36,16 @@ function StudentInfo({ student }) {
         {picture ? 'Change Picture' : 'Add Picture'}
       </label>
 
-      <h2>{student.name}</h2>
+      <h2>{instructor.name}</h2>
 
       <ul>
-        <li>Role: {student.role}</li>
-        <li>ID: {student.id}</li>
-        <li>Department: {student.department}</li>
-        <li>Email: {student.email}</li>
-        <li>Assigned Advisor: {student.assignedAdvisor}</li>
+        <li>Role: {instructor.role}</li>
+        <li>ID: {instructor.id}</li>
+        <li>Department: {instructor.department}</li>
+        <li>Email: {instructor.email}</li>
       </ul>
     </section>
   );
 }
 
-export default StudentInfo;
+export default InstructorInfo;
