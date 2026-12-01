@@ -216,17 +216,46 @@ td:has(.warning) {
   border: 1px solid var(--warning-text);
 }
 
-/* 5. INSTRUCTOR COURSES */
+/* 5. INSTRUCTOR COURSES & ADVISOR STUDENTS */
 .select-courses,
-.selected-courses {
+.selected-courses,
+.selected-students {
   max-width: 500px;
   margin: 28px auto;
 }
 
 .select-courses h2,
-.selected-courses h2 {
+.selected-courses h2,
+.selected-students h2 {
   margin-bottom: 12px;
   font-size: 1.2rem;
+}
+
+/* Selected Courses & Selected Students */
+.selected-courses tbody tr,
+.selected-students tbody tr {
+  cursor: pointer;
+}
+
+.selected-courses tbody tr:hover,
+.selected-courses tbody tr.active-course,
+.selected-students tbody tr:hover {
+  background: var(--hover-table-bg);
+}
+
+.course-link,
+.student-button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.course-link:hover,
+.student-button:hover {
+  text-decoration: underline;
 }
 
 .select-courses ul {
@@ -257,16 +286,16 @@ td:has(.warning) {
     padding: 14px 16px;
   }
 
-  .student-card {
+  .card {
     grid-template-columns: 1fr;
     margin: 16px;
     text-align: center;
   }
 
-  .student-card img,
+  .card img,
   .placeholder-image,
-  .student-card h2,
-  .student-card ul,
+  .card h2,
+  .card ul,
   .edit-button {
     grid-column: 1;
     grid-row: auto;
@@ -277,11 +306,12 @@ td:has(.warning) {
     justify-content: center;
   }
 
-  .academic-progress,
-  .advising-session-review {
-    margin: 20px 16px;
-    overflow-x: auto;
-  }
+ .academic-progress,
+ .advising-session-review,
+ .selected-students {
+  margin: 20px 16px;
+  overflow-x: auto;
+}
 }
 /* 7. COURSE TABLE */
 .course-table {
@@ -476,6 +506,11 @@ td:has(.warning) {
   opacity: 0.5;
 }
 
+.academic-progress th:last-child,
 .academic-progress td:last-child {
   text-align: center;
+}
+
+.academic-progress h3 {
+  text-decoration:underline;
 }

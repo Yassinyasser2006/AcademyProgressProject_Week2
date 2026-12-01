@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Profile.css';
 import Navbar from '../components/componentsProfile/Navbar';
+import ThisStudentTable from '../components/componentsProfile/componentsAdvisor/ThisStudentTable';
 import StudentInfo from '../components/componentsProfile/componentsStudent/StudentInfo';
 import AcademicProgress from '../components/componentsProfile/componentsStudent/AcademicProgress';
 import AdvisingSessionReview from '../components/componentsProfile/componentsStudent/AdvisingSessionReview';
 import InstructorInfo from '../components/componentsProfile/componentsInstructor/InstructorInfo';
 import SelectCourses from '../components/componentsProfile/SelectCourses';
-
+import AdvisorInfo from '../components/componentsProfile/componentsAdvisor/AdvisorInfo';
+import SelectStudents from '../components/componentsProfile/componentsAdvisor/SelectStudents';
+import SelectedStudents from '../components/componentsProfile/componentsAdvisor/SelectedStudents';
 import SelectedCourses from '../components/componentsProfile/componentsInstructor/SelectedCourses';
 import CourseTable from '../components/componentsProfile/componentsInstructor/CourseTable';
 
@@ -17,7 +20,11 @@ function Profile() {
   const [selectedCourses, setSelectedCourses] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCourse, setActiveCourse] = useState(null);
+  const [students, setStudents] = useState([]);
   const [draftCourses, setDraftCourses] = useState([]);
+  const [draftStudents, setDraftStudents] = useState([]);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [isStudentSelectionFinalized, setIsStudentSelectionFinalized] = useState(false);
   const [isRegistrationFinalized, setIsRegistrationFinalized] = useState(false);
 
   useEffect(() => {
@@ -50,6 +57,8 @@ function Profile() {
         setSelectedCourses(data.selectedCourses || []);
         setDraftCourses(data.selectedCourses || []);
         setIsRegistrationFinalized(data.registrationFinalized || false);
+        setDraftStudents(data.selectedStudents || []);
+        setIsStudentSelectionFinalized(data.studentSelectionFinalized || false);
       })
       .catch(() => {
         setUser({
@@ -63,8 +72,34 @@ function Profile() {
           assignedAdvisor: parsedUser.assignedAdvisor,
           courses: parsedUser.courses || [],
         });
+
+        // Restore advisor's saved student selection
+        setDraftStudents(parsedUser.selectedStudents || []);
+        setIsStudentSelectionFinalized(
+          parsedUser.studentSelectionFinalized || false
+        );
       });
   }, [navigate]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'Advisor') return;
+
+    fetch('http://localhost:5001/api/users')
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to fetch students.');
+        return res.json();
+      })
+      .then((data) => {
+        const allStudents = data.filter(
+          (student) => student.role === 'Student'
+        );
+
+        setStudents(allStudents);
+      })
+      .catch((error) => {
+        console.error('Error fetching students:', error);
+      });
+  }, [user]);
 
   function handleSignOut() {
     localStorage.removeItem('currentUser');
@@ -78,6 +113,41 @@ function Profile() {
       setDraftCourses(draftCourses.filter((code) => code !== courseCode));
     } else {
       setDraftCourses([...draftCourses, courseCode]);
+    }
+  }
+  function handleToggleStudent(studentId) {
+    if (isStudentSelectionFinalized) return;
+
+    setDraftStudents((prev) =>
+      prev.includes(studentId)
+        ? prev.filter((id) => id !== studentId)
+        : [...prev, studentId]
+    );
+  }
+  async function handleFinalizeSelection() {
+    try {
+      const url = `http://localhost:5001/api/users/${user._id}/student-selection`;
+
+      const response = await fetch(url, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          selectedStudents: draftStudents,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Student selection failed.');
+      }
+
+      setIsStudentSelectionFinalized(data.studentSelectionFinalized);
+    } catch (error) {
+      console.error('Student selection error:', error);
+      alert(error.message);
     }
   }
 
@@ -208,9 +278,36 @@ function Profile() {
       )}
 
       {user.role === 'Advisor' && (
-        <p style={{ textAlign: 'center', marginTop: '28px' }}>
-          The Advisor profile is not built yet.
-        </p>
+        <>
+          <AdvisorInfo advisor={user} />
+
+          {!isStudentSelectionFinalized ? (
+            <SelectStudents
+              students={students.filter((student) => !student.assignedAdvisor)}
+              draftStudents={draftStudents}
+              onToggleStudent={handleToggleStudent}
+              onFinalizeSelection={handleFinalizeSelection}
+            />
+          ) : (
+            <>
+              <SelectedStudents
+                students={students.filter((student) =>
+                  draftStudents.includes(student._id)
+                )}
+                selectedStudent={selectedStudent}
+                onSelectStudent={setSelectedStudent}
+              />
+
+              {selectedStudent && (
+                <ThisStudentTable
+                  student={selectedStudent}
+                  searchTerm={searchTerm}
+                  setSearchTerm={setSearchTerm}
+                />
+              )}
+            </>
+          )}
+        </>
       )}
     </>
   );
